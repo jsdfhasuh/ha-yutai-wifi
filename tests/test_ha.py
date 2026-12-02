@@ -59,7 +59,7 @@ def snapshot(mac=MAC, on=False):
 
 def make_entry(mac=MAC):
     return config_entries.ConfigEntry(
-        data={"host": HOST, "token": TOKEN, "mac": mac, "model": MODEL},
+        data={"host": HOST, "token": TOKEN, "mac": mac, "model": MODEL, "auto_ip": False},
         discovery_keys=MappingProxyType({}),
         domain=DOMAIN,
         minor_version=1,

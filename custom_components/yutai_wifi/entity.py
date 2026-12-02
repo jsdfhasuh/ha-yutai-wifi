@@ -2,8 +2,10 @@
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.const import EntityCategory
 
 from .const import CONF_MAC, CONF_MODEL, DOMAIN
+from .native import decode
 
 
 class PlugEntity(CoordinatorEntity):
@@ -26,3 +28,32 @@ class PlugEntity(CoordinatorEntity):
     @property
     def available(self):
         return super().available and self.coordinator.data.values.get(self.key) is not None
+
+
+class NativeEntity(PlugEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator, entry, key, slot=None):
+        super().__init__(coordinator, entry, f"timer_{slot}" if slot else key)
+        self.setting_key = key
+        self.slot = slot
+        self._attr_translation_key = self.key
+
+    @property
+    def setting(self):
+        raw = self.coordinator.data.values.get(self.setting_key)
+        try:
+            value = decode(self.setting_key, raw)
+            return value[self.slot - 1] if self.slot else value
+        except (ValueError, TypeError):
+            return None
+
+    @property
+    def available(self):
+        return self.coordinator.last_update_success and self.setting is not None
+
+    @property
+    def extra_state_attributes(self):
+        if self.setting_key in {"dnd", "cycle", "jog", "timers"}:
+            return self.setting
+        return None

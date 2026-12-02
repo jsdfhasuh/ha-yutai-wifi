@@ -3,18 +3,21 @@
     "step": {
       "user": {
         "title": "添加宇泰 Wi-Fi 插座",
-        "description": "输入插座的 IPv4 地址和 32 位 MiIO Token。添加过程只读取身份和属性，不切换电源。目前支持 yutai.plug.jdls1。",
-        "data": {"host": "IP 地址", "token": "MiIO Token", "name": "名称"}
+        "description": "自动查址需填写插座 MAC 和 32 位 MiIO Token。地址来自 HA 主机的 Linux 邻居表；HA 使用 host 网络时与 OpenWrt 共用该表。IPv4 地址可留空，也可作为回退。添加过程只读取身份和属性，不切换电源。目前支持 yutai.plug.jdls1（计量版）和 yutai.plug.socn1（无计量版）。",
+        "data": {"auto_ip": "按 MAC 自动查找 IP", "mac": "插座 MAC 地址", "host": "IPv4 地址（手动或回退）", "token": "MiIO Token", "name": "名称"}
       },
       "reconfigure": {
         "title": "更新插座连接",
-        "description": "Token 留空时保留原值。新的连接必须对应同一台插座。",
-        "data": {"host": "IP 地址", "token": "新的 MiIO Token"}
+        "description": "自动查址使用已保存的设备 MAC 和 HA 主机的 Linux 邻居表。开启后 IPv4 地址可留空，也可作为回退。Token 留空时保留原值。新的连接必须对应同一台插座。",
+        "data": {"auto_ip": "按 MAC 自动查找 IP", "host": "IPv4 地址（手动或回退）", "token": "新的 MiIO Token"}
       }
     },
     "error": {
       "invalid_host": "请输入有效的插座 IPv4 地址。",
+      "invalid_mac": "请输入有效的插座 MAC 地址；自动查址时必须填写。",
+      "invalid_auto_ip": "请选择是否启用自动查址。",
       "invalid_token": "Token 必须为 32 位十六进制字符。",
+      "address_not_found": "本机邻居表中未找到这个 MAC。请检查插座联网情况，或填写 IPv4 地址作为回退。",
       "cannot_connect": "无法验证设备，请检查 IP、Token 和局域网连通性。",
       "unsupported_model": "此型号尚无经过验证的适配，不能添加。",
       "wrong_device": "此地址对应另一台设备，请将它作为新插座单独添加。"
@@ -25,9 +28,203 @@
       "reconfigure_successful": "连接设置已更新。"
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "设备原生设置",
+        "menu_options": {
+          "energy_subscription": "本地电量订阅",
+          "dnd": "指示灯免打扰",
+          "timer_1": "本地定时 1",
+          "timer_2": "本地定时 2",
+          "timer_3": "本地定时 3",
+          "cycle": "循环任务",
+          "jog": "点动模式"
+        }
+      },
+      "energy_subscription": {
+        "title": "本地电量订阅",
+        "description": "启用后，HA 在局域网接收电量通知并按 HA 时区汇总。其他本地订阅端可能停止收到通知。",
+        "data": { "enabled": "启用本地电量订阅" }
+      },
+      "dnd": {
+        "title": "指示灯免打扰",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "start": "开始时间",
+          "end": "结束时间",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      },
+      "timer_1": {
+        "title": "本地定时 1",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "on_action": "包含通电动作",
+          "off_action": "包含断电动作",
+          "on_time": "通电时间",
+          "off_time": "断电时间",
+          "weekdays": "重复星期（留空为单次）",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      },
+      "timer_2": {
+        "title": "本地定时 2",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "on_action": "包含通电动作",
+          "off_action": "包含断电动作",
+          "on_time": "通电时间",
+          "off_time": "断电时间",
+          "weekdays": "重复星期（留空为单次）",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      },
+      "timer_3": {
+        "title": "本地定时 3",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "on_action": "包含通电动作",
+          "off_action": "包含断电动作",
+          "on_time": "通电时间",
+          "off_time": "断电时间",
+          "weekdays": "重复星期（留空为单次）",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      },
+      "cycle": {
+        "title": "循环任务",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "start": "开始时间",
+          "end": "结束时间",
+          "on_minutes": "通电持续时间（分钟）",
+          "off_minutes": "断电持续时间（分钟）",
+          "end_state": "结束后的电源状态",
+          "weekdays": "重复星期（留空为单次）",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      },
+      "jog": {
+        "title": "点动模式",
+        "description": "保存会将整组配置写入插座，启用可能影响所接设备供电。点动与本地定时、循环及双击倒计时互斥。时间按插座时钟执行，断网与掉电行为尚未实测。",
+        "data": {
+          "enabled": "启用",
+          "default_state": "点动默认状态",
+          "seconds": "点动持续时间（秒）",
+          "confirm": "确认写入插座；启用可能影响供电"
+        }
+      }
+    },
+    "error": {
+      "invalid_setting": "配置字段无效，请检查时间、范围和所选动作。",
+      "confirmation_required": "请明确确认后再写入设备。"
+    },
+    "abort": {
+      "device_unavailable": "设备当前不可用，未写入任何配置。",
+      "unsupported_setting": "无法安全解析当前配置，未写入。",
+      "configuration_changed": "配置已变化，请重新打开表单读取。",
+      "write_unconfirmed": "配置无效、与其他模式冲突、已被修改或写后未确认。请先检查插座实际状态，勿盲目重试。"
+    }
+  },
+  "selector": {
+    "weekdays": {
+      "options": {
+        "monday": "星期一",
+        "tuesday": "星期二",
+        "wednesday": "星期三",
+        "thursday": "星期四",
+        "friday": "星期五",
+        "saturday": "星期六",
+        "sunday": "星期日"
+      }
+    },
+    "default_state": {
+      "options": {
+        "normally_on": "常开",
+        "normally_off": "常关"
+      }
+    },
+    "end_state": {
+      "options": {
+        "on": "通电",
+        "off": "断电",
+        "keep": "保持"
+      }
+    }
+  },
   "entity": {
-    "switch": {"relay": {"name": "电源"}},
+    "switch": {
+      "relay": {
+        "name": "电源"
+      },
+      "indicator": {
+        "name": "指示灯"
+      },
+      "child_lock": {
+        "name": "童锁"
+      },
+      "dnd": {
+        "name": "指示灯免打扰"
+      },
+      "cycle": {
+        "name": "循环任务"
+      },
+      "jog": {
+        "name": "点动模式"
+      },
+      "timer_1": {
+        "name": "本地定时 1"
+      },
+      "timer_2": {
+        "name": "本地定时 2"
+      },
+      "timer_3": {
+        "name": "本地定时 3"
+      }
+    },
+    "select": {
+      "power_on": {
+        "name": "上电默认状态",
+        "state": {
+          "memory": "记忆",
+          "off": "关闭",
+          "on": "开启"
+        }
+      }
+    },
+    "number": {
+      "power_limit": {
+        "name": "功率上限（0 为不限）"
+      },
+      "double_click": {
+        "name": "双击关机倒计时（0 为禁用）"
+      }
+    },
     "sensor": {
+      "local_energy_today": { "name": "今日已收电量" },
+      "local_energy_month": { "name": "本月已收电量" },
+      "local_energy_status": {
+        "name": "本地电量订阅状态",
+        "state": {
+          "disabled": "已停用",
+          "connecting": "正在连接",
+          "subscribed": "已订阅",
+          "disconnected": "通信中断",
+          "ownership_changed": "其他客户端已接管",
+          "conflict": "电量通知冲突",
+          "wrong_device": "设备身份不匹配",
+          "unsupported_firmware": "固件不支持订阅",
+          "request_rejected": "插座拒绝请求",
+          "unsubscribe_uncertain": "退订未确认",
+          "storage_error": "采集异常"
+        }
+      },
       "voltage": {"name": "电压"},
       "current": {"name": "电流"},
       "power": {"name": "功率"},
@@ -35,6 +232,12 @@
     }
   },
   "exceptions": {
-    "command_failed": {"message": "无法确认电源命令结果，插座可能已经改变状态，请先核实再重试。"}
+    "command_failed": {"message": "无法确认电源命令结果，插座可能已经改变状态，请先核实再重试。"},
+    "invalid_setting": {
+      "message": "当前配置未知、输入无效、存在模式冲突或配置已变化，未写入。请检查并重新读取。"
+    },
+    "setting_failed": {
+      "message": "无法确认配置写入结果，设备可能已经接受设置。请核实实际状态，勿盲目重试。"
+    }
   }
 }

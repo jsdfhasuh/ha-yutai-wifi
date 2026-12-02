@@ -1,6 +1,23 @@
 # Acceptance Boundaries
 
-Current version: 0.1.1. Validation date: 2026-11-11.
+Version 0.4.0 adds opt-in local energy reporting for JDLS1. Its isolated tests cover commit before acknowledgment, retransmissions across restarts, conflicting reports, subscription ownership and calendar periods in the configured time zone. The daily and monthly sensors measure received increments. Periods with missed reports can be incomplete.
+
+## Native Settings Candidate
+
+- The candidate implements nine native property groups as eleven configuration
+  entities and six complete options forms. Reads and writes remain serialized;
+  each write is identity checked, bounded to one property, and verified by readback.
+- Strict codecs reject corrupt frames and unknown bits. Timer edits preserve
+  other slots. Conflicting modes and stale forms are rejected before writing;
+  disabling a task remains possible even during an externally introduced conflict.
+- 72 tests passed in the real HA runtime with temporary configuration and fake
+  transports. This is software validation, not physical-device acceptance.
+- The 20-file candidate package passed allowlist and privacy checks. Local
+  installation matched its hashes, and the HA configuration check exited zero.
+- These results describe the 0.2.0 candidate as tested in November.
+- Native writes, load effects, clock behavior, offline scheduling and power-loss
+  persistence remain unaccepted. Live registration/readback depends on device
+  connectivity and is recorded separately in private deployment evidence.
 
 ## Idle Polling Regression
 

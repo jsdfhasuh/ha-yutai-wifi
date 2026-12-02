@@ -15,6 +15,8 @@ class Property:
     maximum: float = 65535
 
     def valid(self, value) -> bool:
+        if self.kind is str:
+            return isinstance(value, str) and len(value) <= 128
         if self.kind is bool:
             return type(value) is bool
         if self.kind is int and type(value) is not int:
@@ -29,6 +31,7 @@ class ModelProfile:
     model: str
     name: str
     properties: tuple[Property, ...]
+    settings: tuple[Property, ...] = ()
 
 
 JDLS1 = ModelProfile(
@@ -41,5 +44,31 @@ JDLS1 = ModelProfile(
         Property("current", 3, 4, float),
         Property("voltage", 3, 5, int),
     ),
+    settings=(
+        Property("power_on", 2, 2, int, maximum=2),
+        Property("indicator", 4, 1, bool),
+        Property("dnd", 7, 1, str),
+        Property("cycle", 7, 2, str),
+        Property("power_limit", 7, 3, int, maximum=5000),
+        Property("double_click", 7, 4, int, maximum=1439),
+        Property("jog", 7, 6, int, maximum=0xFFFFFFFF),
+        Property("child_lock", 7, 7, bool),
+        Property("timers", 7, 8, str),
+    ),
 )
-PROFILES = MappingProxyType({JDLS1.model: JDLS1})
+SOCN1 = ModelProfile(
+    model="yutai.plug.socn1",
+    name="Yutai SOCN1",
+    properties=(Property("relay", 2, 1, bool),),
+    settings=(
+        Property("power_on", 2, 2, int, maximum=2),
+        Property("indicator", 4, 1, bool),
+        Property("dnd", 7, 1, str),
+        Property("cycle", 7, 2, str),
+        Property("double_click", 7, 4, int, maximum=1439),
+        Property("jog", 7, 6, int, maximum=0xFFFFFFFF),
+        Property("child_lock", 7, 7, bool),
+        Property("timers", 7, 8, str),
+    ),
+)
+PROFILES = MappingProxyType({profile.model: profile for profile in (JDLS1, SOCN1)})

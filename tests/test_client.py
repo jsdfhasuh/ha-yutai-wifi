@@ -297,7 +297,7 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(normalize_mac("02-00-00-00-00-01"), "020000000001")
         with self.assertRaises(ValueError):
             normalize_mac("00:00:00:00:00:00")
-        self.assertEqual(list(PROFILES), ["yutai.plug.jdls1"])
+        self.assertEqual(list(PROFILES), ["yutai.plug.jdls1", "yutai.plug.socn1"])
 
 
 if __name__ == "__main__":

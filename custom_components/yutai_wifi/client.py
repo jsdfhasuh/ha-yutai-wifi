@@ -9,6 +9,7 @@ from threading import Lock, local
 
 from .const import REQUEST_TIMEOUT
 from .models import PROFILES
+from . import native
 
 
 class CannotConnect(Exception):
@@ -25,6 +26,10 @@ class WrongDevice(Exception):
 
 class CommandFailed(Exception):
     """A command was rejected or its result could not be confirmed."""
+
+
+class InvalidSetting(Exception):
+    """Invalid, conflicting, unavailable, or concurrently modified configuration."""
 
 
 def normalize_host(value: str) -> str:
@@ -83,13 +88,22 @@ class Identity:
 @dataclass(frozen=True)
 class Snapshot:
     identity: Identity
-    values: dict[str, bool | int | float | None]
+    values: dict[str, bool | int | float | str | None]
 
 
 class PlugClient:
     """One client per config entry; socket operations are serialized per device."""
 
-    def __init__(self, host, token, *, expected_mac=None, expected_model=None, device_factory=None):
+    def __init__(
+        self,
+        host,
+        token,
+        *,
+        expected_mac=None,
+        expected_model=None,
+        device_factory=None,
+        include_settings=False,
+    ):
         self._host = normalize_host(host)
         self._token = normalize_token(token)
         self._expected_mac = normalize_mac(expected_mac) if expected_mac else None
@@ -97,6 +111,7 @@ class PlugClient:
         self._factory = device_factory
         self._device = None
         self._lock = Lock()
+        self._include_settings = include_settings
 
     def _get_device(self):
         if self._device is None:
@@ -149,7 +164,81 @@ class PlugClient:
                 values[prop.key] = item["value"]
         if values["relay"] is None:
             raise CannotConnect()
+        if self._include_settings:
+            values.update({prop.key: None for prop in profile.settings})
+            try:
+                values.update(self._read_settings(profile))
+            except Exception:
+                # Optional settings must not take the proven relay/metering path offline.
+                pass
         return Snapshot(identity, values)
+
+    def _read_settings(self, profile):
+        request = [{"did": p.key, "siid": p.siid, "piid": p.piid} for p in profile.settings]
+        response = self._get_device().send("get_properties", request, retry_count=0)
+        if not isinstance(response, list):
+            raise CannotConnect()
+        known = {(p.siid, p.piid): p for p in profile.settings}
+        values = {}
+        seen = set()
+        for item in response:
+            if not isinstance(item, dict):
+                raise CannotConnect()
+            pair = (item.get("siid"), item.get("piid"))
+            if any(type(v) is not int for v in pair) or pair not in known or pair in seen:
+                raise CannotConnect()
+            seen.add(pair)
+            prop = known[pair]
+            if item.get("did") != prop.key or type(item.get("code")) is not int:
+                raise CannotConnect()
+            if item["code"] == 0 and prop.valid(item.get("value")):
+                try:
+                    native.decode(prop.key, item["value"])
+                except ValueError:
+                    continue
+                values[prop.key] = item["value"].lower() if isinstance(item["value"], str) else item["value"]
+        return values
+
+    def set_native(self, key, patch, slot=None, expected=None):
+        try:
+            native.validate_patch(key, patch, slot)
+        except (ValueError, TypeError):
+            raise InvalidSetting() from None
+        if not self._include_settings:
+            raise InvalidSetting()
+        with self._lock, _private_transport():
+            try:
+                identity = self._identity()
+                before = self._read(identity)
+                raw = before.values.get(key)
+                if raw is None or (expected is not None and raw != expected):
+                    raise InvalidSetting()
+                try:
+                    value = native.update(key, raw, patch, slot)
+                    if value == raw:
+                        return before
+                    native.check_conflicts(key, value, before.values, slot)
+                except (ValueError, TypeError):
+                    raise InvalidSetting() from None
+                prop = next(p for p in PROFILES[identity.model].settings if p.key == key)
+                request = [{"did": key, "siid": prop.siid, "piid": prop.piid, "value": value}]
+                response = self._get_device().send("set_properties", request, retry_count=0)
+                if not isinstance(response, list) or len(response) != 1 or not isinstance(response[0], dict):
+                    raise CommandFailed()
+                result = response[0]
+                if result.get("did") != key or any(
+                    type(result.get(name)) is not int or result[name] != number
+                    for name, number in (("siid", prop.siid), ("piid", prop.piid), ("code", 0))
+                ):
+                    raise CommandFailed()
+                after = self._read(identity)
+                if after.values.get(key) != value:
+                    raise CommandFailed()
+                return after
+            except (UnsupportedModel, WrongDevice, InvalidSetting, CommandFailed):
+                raise
+            except Exception:
+                raise CommandFailed() from None
 
     def read(self) -> Snapshot:
         with self._lock, _private_transport():

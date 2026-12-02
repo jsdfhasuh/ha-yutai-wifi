@@ -3,18 +3,21 @@
     "step": {
       "user": {
         "title": "Add Yutai Wi-Fi socket",
-        "description": "Enter the device IPv4 address and 32-character MiIO token. Setup only reads device identity and properties. Supported model: yutai.plug.jdls1.",
-        "data": {"host": "IP address", "token": "MiIO token", "name": "Name"}
+        "description": "Automatic lookup requires the device MAC and a 32-character MiIO token. It reads this HA host's Linux neighbor table, shared with OpenWrt when HA uses host networking. An optional IPv4 address is used as fallback. Setup only reads identity and properties. Supported models: yutai.plug.jdls1 (with metering) and yutai.plug.socn1 (without metering).",
+        "data": {"auto_ip": "Find IP automatically by MAC", "mac": "Device MAC address", "host": "IPv4 address (manual or fallback)", "token": "MiIO token", "name": "Name"}
       },
       "reconfigure": {
         "title": "Update socket connection",
-        "description": "Leave the token blank to keep the current token. The authenticated device identity must remain the same.",
-        "data": {"host": "IP address", "token": "New MiIO token"}
+        "description": "Automatic lookup uses the saved device MAC and this HA host's Linux neighbor table. The IPv4 address is an optional fallback in automatic mode. Leave the token blank to keep its current value. The authenticated device identity must remain the same.",
+        "data": {"auto_ip": "Find IP automatically by MAC", "host": "IPv4 address (manual or fallback)", "token": "New MiIO token"}
       }
     },
     "error": {
       "invalid_host": "Enter a valid device IPv4 address.",
+      "invalid_mac": "Enter a valid device MAC address. It is required for automatic IP lookup.",
+      "invalid_auto_ip": "Choose whether to enable automatic IP lookup.",
       "invalid_token": "Enter exactly 32 hexadecimal characters.",
+      "address_not_found": "No address was found for this MAC in the local neighbor table. Check device connectivity or enter its IPv4 address as fallback.",
       "cannot_connect": "Cannot verify the device. Check the address, token and local network access.",
       "unsupported_model": "This model has no verified profile and cannot be added.",
       "wrong_device": "This address belongs to a different device. Add it as a separate socket."
@@ -25,9 +28,203 @@
       "reconfigure_successful": "Connection settings updated."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Native device settings",
+        "menu_options": {
+          "energy_subscription": "Local energy subscription",
+          "dnd": "Indicator quiet hours",
+          "timer_1": "Local timer 1",
+          "timer_2": "Local timer 2",
+          "timer_3": "Local timer 3",
+          "cycle": "Cycle task",
+          "jog": "Jog mode"
+        }
+      },
+      "energy_subscription": {
+        "title": "Local energy subscription",
+        "description": "Receive energy reports on the LAN and group them in the Home Assistant time zone. Other local subscribers may stop receiving reports.",
+        "data": { "enabled": "Enable local energy subscription" }
+      },
+      "dnd": {
+        "title": "Indicator quiet hours",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "start": "Start time",
+          "end": "End time",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      },
+      "timer_1": {
+        "title": "Local timer 1",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "on_action": "Enable turn-on action",
+          "off_action": "Enable turn-off action",
+          "on_time": "Turn-on time",
+          "off_time": "Turn-off time",
+          "weekdays": "Repeat weekdays (empty = once)",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      },
+      "timer_2": {
+        "title": "Local timer 2",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "on_action": "Enable turn-on action",
+          "off_action": "Enable turn-off action",
+          "on_time": "Turn-on time",
+          "off_time": "Turn-off time",
+          "weekdays": "Repeat weekdays (empty = once)",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      },
+      "timer_3": {
+        "title": "Local timer 3",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "on_action": "Enable turn-on action",
+          "off_action": "Enable turn-off action",
+          "on_time": "Turn-on time",
+          "off_time": "Turn-off time",
+          "weekdays": "Repeat weekdays (empty = once)",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      },
+      "cycle": {
+        "title": "Cycle task",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "start": "Start time",
+          "end": "End time",
+          "on_minutes": "Powered interval (minutes)",
+          "off_minutes": "Unpowered interval (minutes)",
+          "end_state": "State at end",
+          "weekdays": "Repeat weekdays (empty = once)",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      },
+      "jog": {
+        "title": "Jog mode",
+        "description": "Saving writes the complete configuration to the socket; enabling may affect connected loads. Jog cannot coexist with timers, cycle or double-click countdown. Times use the device clock; offline and power-loss behavior is not yet verified.",
+        "data": {
+          "enabled": "Enabled",
+          "default_state": "Jog default state",
+          "seconds": "Jog duration (seconds)",
+          "confirm": "Confirm writing to the socket; enabling can affect power"
+        }
+      }
+    },
+    "error": {
+      "invalid_setting": "Invalid setting fields. Check times, ranges and selected actions.",
+      "confirmation_required": "Confirm before writing to the device."
+    },
+    "abort": {
+      "device_unavailable": "The device is unavailable. No settings were written.",
+      "unsupported_setting": "The current setting cannot be safely decoded. Nothing was written.",
+      "configuration_changed": "Configuration changed. Reopen the form to read it again.",
+      "write_unconfirmed": "The setting is invalid, conflicting, changed, or its write could not be confirmed. Check device state before retrying."
+    }
+  },
+  "selector": {
+    "weekdays": {
+      "options": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      }
+    },
+    "default_state": {
+      "options": {
+        "normally_on": "Normally on",
+        "normally_off": "Normally off"
+      }
+    },
+    "end_state": {
+      "options": {
+        "on": "On",
+        "off": "Off",
+        "keep": "Keep"
+      }
+    }
+  },
   "entity": {
-    "switch": {"relay": {"name": "Power"}},
+    "switch": {
+      "relay": {
+        "name": "Power"
+      },
+      "indicator": {
+        "name": "Indicator"
+      },
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "dnd": {
+        "name": "Indicator quiet hours"
+      },
+      "cycle": {
+        "name": "Cycle task"
+      },
+      "jog": {
+        "name": "Jog mode"
+      },
+      "timer_1": {
+        "name": "Local timer 1"
+      },
+      "timer_2": {
+        "name": "Local timer 2"
+      },
+      "timer_3": {
+        "name": "Local timer 3"
+      }
+    },
+    "select": {
+      "power_on": {
+        "name": "Power-on behavior",
+        "state": {
+          "memory": "Memory",
+          "off": "Off",
+          "on": "On"
+        }
+      }
+    },
+    "number": {
+      "power_limit": {
+        "name": "Power limit (0 = unlimited)"
+      },
+      "double_click": {
+        "name": "Double-click countdown (0 = disabled)"
+      }
+    },
     "sensor": {
+      "local_energy_today": { "name": "Energy received today" },
+      "local_energy_month": { "name": "Energy received this month" },
+      "local_energy_status": {
+        "name": "Local energy subscription status",
+        "state": {
+          "disabled": "Disabled",
+          "connecting": "Connecting",
+          "subscribed": "Subscribed",
+          "disconnected": "Disconnected",
+          "ownership_changed": "Another client took over",
+          "conflict": "Conflicting notification",
+          "wrong_device": "Device identity mismatch",
+          "unsupported_firmware": "Firmware does not support subscriptions",
+          "request_rejected": "Request rejected",
+          "unsubscribe_uncertain": "Unsubscribe unconfirmed",
+          "storage_error": "Collector error"
+        }
+      },
       "voltage": {"name": "Voltage"},
       "current": {"name": "Current"},
       "power": {"name": "Power"},
@@ -35,6 +232,12 @@
     }
   },
   "exceptions": {
-    "command_failed": {"message": "The power command could not be confirmed. The socket may have changed state; check it before retrying."}
+    "command_failed": {"message": "The power command could not be confirmed. The socket may have changed state; check it before retrying."},
+    "invalid_setting": {
+      "message": "The setting is unknown, invalid, conflicting or changed. Nothing was written. Check and read it again."
+    },
+    "setting_failed": {
+      "message": "The setting write could not be confirmed; the device may have accepted it. Check its actual state before retrying."
+    }
   }
 }
