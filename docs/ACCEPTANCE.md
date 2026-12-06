@@ -2,6 +2,10 @@
 
 Version 0.4.0 adds opt-in local energy reporting for JDLS1. Its isolated tests cover commit before acknowledgment, retransmissions across restarts, conflicting reports, subscription ownership and calendar periods in the configured time zone. The daily and monthly sensors measure received increments. Periods with missed reports can be incomplete.
 
+## Local subscription recovery in 0.4.1
+
+Two JDLS1 plugs with local reporting enabled automatically registered again after a Home Assistant Container restart. Each then sent multiple energy notifications. For every notification in the observation window, both the daily and monthly Home Assistant recorder states matched the independently summed readings for that device. The host router stayed online during this test.
+
 ## Native Settings Candidate
 
 - The candidate implements nine native property groups as eleven configuration
